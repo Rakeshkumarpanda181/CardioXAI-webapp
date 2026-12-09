@@ -211,7 +211,7 @@ class CVDStack:
     # -- persistence -------------------------------------------------------
     def save(self, path: str):
         os.makedirs(path, exist_ok=True)
-        joblib.dump(self.pre, os.path.join(path, "preprocessor.joblib"))
+        self.pre.save(os.path.join(path, "preprocessor.json"))
         for name in self.models:
             m = self.bases[name]
             if name in ("tabm", "hybrid"):
@@ -265,7 +265,9 @@ class CVDStack:
         meta = AttentionMetaLearner.from_state(torch.load(os.path.join(path, "meta.pt"), map_location="cpu"), device)
         cal = np.load(os.path.join(path, "calibration.npz"))
         bg = pd.read_csv(os.path.join(path, "background.csv"))
-        return cls(models, joblib.load(os.path.join(path, "preprocessor.joblib")), bases, meta,
+        pj = os.path.join(path, "preprocessor.json")
+        pre = Preprocessor.load(pj) if os.path.exists(pj) else joblib.load(os.path.join(path, "preprocessor.joblib"))
+        return cls(models, pre, bases, meta,
                    manifest["threshold"], cal["scores"], cal["y"], bg, manifest)
 
 

@@ -2,7 +2,7 @@
   "name": "Hybrid TabICLv2\u2013TabM attention stack",
   "version": "demo-v1",
   "package_version": "1.0.0",
-  "created": "2026-12-09T11:19:03Z",
+  "created": "2026-12-09T14:02:02Z",
   "data_source": "synthetic (smoke test only)",
   "demo": true,
   "n_train": 6400,
