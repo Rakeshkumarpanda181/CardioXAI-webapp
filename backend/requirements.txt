@@ -1,0 +1,30 @@
+# API
+fastapi==0.166.0
+uvicorn[standard]==0.54.0
+pydantic==2.13.5
+pydantic-settings==2.16.4
+email-validator==2.4.0
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+python-jose[cryptography]==3.5.0
+bcrypt==5.1.0
+python-multipart==0.0.32
+reportlab==5.0.1
+huggingface_hub==2.6.0
+# ML (same versions as training)
+numpy==2.5.3
+pandas==3.0.5
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+torch==2.15.0
+tabicl==2.2.1
+xgboost==3.4.1
+lightgbm==4.7.0
+catboost==1.2.10
+shap==0.54.1
+lime==0.2.0.1
+dice-ml==0.12
+# tests
+pytest
+httpx

@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+# Node
+frontend/node_modules/
+frontend/dist/
+# Data, databases, secrets
+*.db
+*.sqlite
+.env
+*.XPT
+*.xpt
+*.zip
+data/
+# Trained models live on the Hugging Face Hub (demo artifacts are kept for tests)
+artifacts/*
+!artifacts/demo-v1/

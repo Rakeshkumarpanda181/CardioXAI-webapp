@@ -1,0 +1,178 @@
+{
+  "name": "Hybrid TabICLv2\u2013TabM attention stack",
+  "version": "demo-v1",
+  "package_version": "1.0.0",
+  "created": "2026-12-09T11:19:03Z",
+  "data_source": "synthetic (smoke test only)",
+  "demo": true,
+  "n_train": 6400,
+  "n_test": 1600,
+  "prevalence_train": 0.0715625,
+  "model_labels": {
+    "tabm": "TabM",
+    "xgboost": "XGBoost",
+    "lightgbm": "LightGBM",
+    "catboost": "CatBoost"
+  },
+  "metrics": {
+    "attention_stack": {
+      "auroc": 0.8017098521446346,
+      "auroc_ci": [
+        0.7650776422473166,
+        0.8361943786669583
+      ],
+      "auprc": 0.24505062541006778,
+      "recall": 0.8956521739130435,
+      "specificity": 0.5353535353535354,
+      "mcc": 0.22264954349095686,
+      "brier": 0.06073252856731415,
+      "calibration_slope": 1.5792279349131462,
+      "calibration_intercept": -0.12755522148866405,
+      "threshold": 0.061286844313144684
+    },
+    "tabm": {
+      "auroc": 0.7686488069096765,
+      "auroc_ci": null,
+      "auprc": 0.20283877474255213,
+      "recall": 0.6956521739130435,
+      "specificity": 0.6962962962962963,
+      "mcc": 0.21498343986310126,
+      "brier": 0.06203581929547527,
+      "calibration_slope": 1.3299684661225069,
+      "calibration_intercept": -0.00791165720286533,
+      "threshold": 0.07350330799818038
+    },
+    "xgboost": {
+      "auroc": 0.7884877763138634,
+      "auroc_ci": null,
+      "auprc": 0.23624703790542254,
+      "recall": 0.7391304347826086,
+      "specificity": 0.6841750841750842,
+      "mcc": 0.229797528301894,
+      "brier": 0.06363980190939342,
+      "calibration_slope": 3.0061176855845027,
+      "calibration_intercept": 0.01373674872077907,
+      "threshold": 0.07208067178726196
+    },
+    "lightgbm": {
+      "auroc": 0.7910759771629338,
+      "auroc_ci": null,
+      "auprc": 0.2352418754153734,
+      "recall": 0.8,
+      "specificity": 0.6289562289562289,
+      "mcc": 0.2259767042167212,
+      "brier": 0.061627226806114044,
+      "calibration_slope": 1.6641948536552527,
+      "calibration_intercept": -0.00460686892707762,
+      "threshold": 0.06401667660329287
+    },
+    "catboost": {
+      "auroc": 0.8060781730346948,
+      "auroc_ci": null,
+      "auprc": 0.2518064291128959,
+      "recall": 0.9478260869565217,
+      "specificity": 0.4430976430976431,
+      "mcc": 0.20491899485139553,
+      "brier": 0.06413221422440944,
+      "calibration_slope": 2.4743911651654984,
+      "calibration_intercept": -0.6616537102063511,
+      "threshold": 0.09942734905620082
+    },
+    "simple_average": {
+      "auroc": 0.7998653198653198,
+      "auroc_ci": null,
+      "auprc": 0.25590627681481115,
+      "recall": 0.6347826086956522,
+      "specificity": 0.775084175084175,
+      "mcc": 0.24307340485594572,
+      "brier": 0.06187297514913677,
+      "calibration_slope": 2.1527374521434908,
+      "calibration_intercept": -0.05890878939294311,
+      "threshold": 0.09666272009699499
+    }
+  },
+  "fairness": {
+    "sex": {
+      "female": {
+        "n": 789,
+        "prevalence": 0.06717363751584284,
+        "auroc": 0.8130127153404431,
+        "recall": 0.8867924528301887,
+        "mean_predicted": 0.0816398337483406
+      },
+      "male": {
+        "n": 811,
+        "prevalence": 0.07644882860665844,
+        "auroc": 0.7941556483914036,
+        "recall": 0.9032258064516129,
+        "mean_predicted": 0.07926366478204727
+      }
+    },
+    "age": {
+      "18\u201344": {
+        "n": 606,
+        "prevalence": 0.01155115511551155,
+        "auroc": 0.7829716193656093,
+        "recall": 0.7142857142857143,
+        "mean_predicted": 0.03957802429795265
+      },
+      "45\u201364": {
+        "n": 496,
+        "prevalence": 0.06048387096774194,
+        "auroc": 0.7047925608011445,
+        "recall": 0.7333333333333333,
+        "mean_predicted": 0.06650905311107635
+      },
+      "65+": {
+        "n": 498,
+        "prevalence": 0.1566265060240964,
+        "auroc": 0.6772588522588523,
+        "recall": 0.9743589743589743,
+        "mean_predicted": 0.1440238505601883
+      }
+    }
+  },
+  "attention_mean": {
+    "tabm": 0.2227426916360855,
+    "xgboost": 0.002483000513166189,
+    "lightgbm": 0.3682761788368225,
+    "catboost": 0.40649810433387756
+  },
+  "limitations": [
+    "Trained on US self-reported survey data (BRFSS 2024); validation in Indian populations is needed.",
+    "Blood pressure and cholesterol are not inputs.",
+    "Cross-sectional: detects existing coronary heart disease or MI, does not predict future events.",
+    "Counterfactuals are not causal; use them as discussion points, not treatment targets."
+  ],
+  "models": [
+    "tabm",
+    "xgboost",
+    "lightgbm",
+    "catboost"
+  ],
+  "threshold": 0.061286844313144684,
+  "features": [
+    "stroke",
+    "diabetes",
+    "kidney",
+    "copd",
+    "depression",
+    "arthritis",
+    "asthma",
+    "bmi",
+    "smoking",
+    "heavy_alcohol",
+    "physical_activity",
+    "general_health",
+    "physical_health_days",
+    "mental_health_days",
+    "difficulty_walking",
+    "health_coverage",
+    "cost_barrier",
+    "sex",
+    "age_group",
+    "education",
+    "income",
+    "race_ethnicity"
+  ]
+}

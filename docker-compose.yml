@@ -1,0 +1,24 @@
+# Local full stack: app on http://localhost:8000 with PostgreSQL.
+#   docker compose up --build
+services:
+  app:
+    build: .
+    ports: ["8000:7860"]
+    environment:
+      DATABASE_URL: postgresql://cardio:cardio@db:5432/cardioxai
+      JWT_SECRET: local-only-secret-change-me
+      ADMIN_EMAIL: admin@cardioxai.local
+      ADMIN_PASSWORD: ChangeMe-123
+      # HF_MODEL_REPO / HF_MODEL_VERSION / HF_TOKEN: set these to use the trained model
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: cardio, POSTGRES_PASSWORD: cardio, POSTGRES_DB: cardioxai }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cardio"]
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:
