@@ -234,7 +234,7 @@ class CVDStack:
             json.dump(manifest, f, indent=2)
 
     @classmethod
-    def load(cls, path: str, device: str = "cpu") -> "CVDStack":
+    def load(cls, path: str, device: str = "cpu", preprocessor_path: Optional[str] = None) -> "CVDStack":
         with open(os.path.join(path, "manifest.json")) as f:
             manifest = json.load(f)
         models = manifest["models"]
@@ -265,7 +265,7 @@ class CVDStack:
         meta = AttentionMetaLearner.from_state(torch.load(os.path.join(path, "meta.pt"), map_location="cpu"), device)
         cal = np.load(os.path.join(path, "calibration.npz"))
         bg = pd.read_csv(os.path.join(path, "background.csv"))
-        pj = os.path.join(path, "preprocessor.json")
+        pj = preprocessor_path or os.path.join(path, "preprocessor.json")
         pre = Preprocessor.load(pj) if os.path.exists(pj) else joblib.load(os.path.join(path, "preprocessor.joblib"))
         return cls(models, pre, bases, meta,
                    manifest["threshold"], cal["scores"], cal["y"], bg, manifest)

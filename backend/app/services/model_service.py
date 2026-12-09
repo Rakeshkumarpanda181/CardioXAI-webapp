@@ -1,6 +1,7 @@
 """Loads the trained framework once and runs predictions and explanations."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -44,10 +45,24 @@ class ModelService:
             path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", path))
         return path
 
+    @staticmethod
+    def override(path: str) -> Optional[str]:
+        """A portable preprocessor shipped with the app for models whose own file is
+        an old scikit-learn pickle (v1.0 was trained on Colab with scikit-learn 1.6)."""
+        if os.path.exists(os.path.join(path, "preprocessor.json")):
+            return None
+        try:
+            with open(os.path.join(path, "manifest.json")) as f:
+                version = json.load(f).get("version", "")
+        except OSError:
+            return None
+        cand = os.path.join(os.path.dirname(__file__), "..", "..", "model_overrides", version, "preprocessor.json")
+        return os.path.abspath(cand) if os.path.exists(cand) else None
+
     def load(self):
         try:
             path = self.resolve_dir()
-            self.stack = CVDStack.load(path, device=get_settings().device)
+            self.stack = CVDStack.load(path, device=get_settings().device, preprocessor_path=self.override(path))
             q = self.stack.background[FEATURE_NAMES]
             self.p01, self.p99 = q.quantile(0.01), q.quantile(0.99)
             log.info("model loaded from %s: %s", path, self.stack.models)
