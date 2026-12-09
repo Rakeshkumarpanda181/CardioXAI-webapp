@@ -102,3 +102,30 @@ The Space already serves the frontend. To use Vercel as well:
 * Map each hospital record field to the 22 survey questions in a one-page guide.
 * Ask a native speaker to check the Telugu and Odia patient texts (`cvdxai/explain.py`).
 * Export **Admin → Export anonymised CSV** for the analysis (AUROC with CIs, calibration, trust, SUS).
+
+---
+
+## Google Cloud Run (chosen host)
+
+Cloud Run builds the same Docker image and runs it only while it is used (scales to zero).
+
+1. **Google Cloud account:** console.cloud.google.com → *Start free* (free trial credit; a card is needed for
+   verification).
+2. **Project:** top bar → *Select a project → New project* → name `cardioxai` → *Create*, then select it.
+3. **Cloud Shell:** click the terminal icon (top right, "Activate Cloud Shell"). In the terminal:
+   ```bash
+   git clone https://github.com/Rakeshkumarpanda181/CardioXAI-webapp.git
+   cd CardioXAI-webapp
+   bash deploy/cloudrun.sh
+   ```
+   The script enables the needed services, asks for the Supabase `DATABASE_URL`, the admin email/password/name and
+   the Hugging Face **Read** token (typing is hidden), creates a random `JWT_SECRET`, builds the image with Cloud
+   Build and deploys the service `cardioxai` in Mumbai (`asia-south1`) with 2 vCPU and 8 GiB memory.
+4. At the end it prints the app URL (`https://cardioxai-….run.app`). Open it; the first visit after a pause takes
+   about 1–2 minutes while the model loads (the header shows "Model loading", then "Model v1.0 ready").
+
+Redeploy after a code change: in Cloud Shell `cd CardioXAI-webapp && git pull && bash deploy/cloudrun.sh`
+(existing secrets are kept; `RESET_SECRETS=1 bash deploy/cloudrun.sh` asks for them again).
+
+Cost: Cloud Run's free tier covers light use; image storage (≈2–3 GB in Artifact Registry) and build minutes are
+small and come out of the trial credit. Set a budget alert: *Billing → Budgets & alerts → Create budget* (e.g. ₹500).

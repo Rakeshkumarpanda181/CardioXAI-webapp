@@ -24,6 +24,11 @@ RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 COPY backend/requirements.txt backend/requirements.txt
 RUN pip install -r backend/requirements.txt
 
+# Bake the TabICLv2 checkpoint into the image so cold starts do not download it
+ENV HF_HOME=/home/app/.cache/huggingface
+RUN python -c "import numpy as np; from tabicl import TabICLClassifier; X=np.random.rand(64,4); y=(X[:,0]>.5).astype(int); TabICLClassifier(n_estimators=1, device='cpu').fit(X,y).predict_proba(X[:2]); print('TabICLv2 checkpoint cached')" \
+    || echo "TabICLv2 checkpoint not pre-cached; it will download at start-up"
+
 COPY cvdxai/ cvdxai/
 COPY backend/ backend/
 COPY --from=web /web/dist frontend/dist
