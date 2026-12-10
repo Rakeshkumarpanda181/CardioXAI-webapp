@@ -115,12 +115,31 @@ class TabICLModel:
         return self.model.predict_proba(np.asarray(X, np.float32))
 
 
-def _kv_mode(v: str):
-    """TABICL_KV_CACHE: 0/false = off, 1/true/kv = full cache, repr = lighter cache (default)."""
+def _kv_mode(v: str, need_gb: float = 6.0):
+    """TABICL_KV_CACHE: 0/false = off, repr = light cache, kv/1/true = full cache (default).
+
+    "kv" caches the 30k-row context for every ICL layer, so a new patient only
+    runs its own row (seconds on CPU) instead of re-reading the whole context
+    (minutes). It needs a few GB of RAM; with less free memory we use "repr".
+    """
     v = (v or "").strip().lower()
-    if v in ("", "0", "false", "no", "off"):
+    if v in ("0", "false", "no", "off"):
         return False
-    return "repr" if v == "repr" else True
+    if v == "repr":
+        return "repr"
+    try:
+        from tabicl._model._cgroup_memory import _cgroup_memory_headroom
+        free = _cgroup_memory_headroom()
+        if free is None:
+            import psutil
+            free = psutil.virtual_memory().available
+        if free / 1e9 < need_gb:
+            import logging
+            logging.getLogger("cvdxai").warning("only %.1f GB free: TabICLv2 cache 'repr' instead of 'kv'", free / 1e9)
+            return "repr"
+    except Exception:
+        pass
+    return True
 
 
 def fit_tabicl(Xr, y, seed=0, max_context=30_000, n_estimators=4, device=None, kv_cache=False):
@@ -279,7 +298,7 @@ class CVDStack:
                     prm = json.load(f)
                 bases[name] = TabICLModel(ctx["X"], ctx["y"], n_estimators=prm["n_estimators"],
                                           seed=prm["random_state"], device=device,
-                                          kv_cache=_kv_mode(os.environ.get("TABICL_KV_CACHE", "repr")))
+                                          kv_cache=_kv_mode(os.environ.get("TABICL_KV_CACHE", "kv")))
         meta = AttentionMetaLearner.from_state(torch.load(os.path.join(path, "meta.pt"), map_location="cpu"), device)
         cal = np.load(os.path.join(path, "calibration.npz"))
         bg = pd.read_csv(os.path.join(path, "background.csv"))
