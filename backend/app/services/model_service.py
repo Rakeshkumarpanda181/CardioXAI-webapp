@@ -92,11 +92,15 @@ class ModelService:
         choice = s.dice_surrogate
         if choice == "full" or (choice == "auto" and "tabicl" not in self.stack.models):
             return None
-        name = "lightgbm" if choice == "auto" else choice
+        name = "catboost" if choice == "auto" else choice  # CatBoost: largest weight after TabICLv2
         base = self.stack.bases.get(name)
         if base is None:
             return None
-        return lambda X: base.predict_proba(np.asarray(pd.DataFrame(X)[FEATURE_NAMES], dtype=np.float32))[:, 1]
+
+        def fn(X):
+            A = X[FEATURE_NAMES] if isinstance(X, pd.DataFrame) else X  # SHAP/LIME pass arrays in feature order
+            return base.predict_proba(np.asarray(A, dtype=np.float32))[:, 1]
+        return fn
 
     # -- prediction ----------------------------------------------------------
     def diagnostics(self) -> Dict:
@@ -157,18 +161,12 @@ class ModelService:
         sur = self.surrogate_fn()
         if s.explain_model == "full" or sur is None:
             return self.predict_fn, "full stack"
-        if s.explain_model == "surrogate":
+        if s.explain_model == "surrogate" or (s.explain_model == "auto" and s.device == "cpu"):
+            # On a CPU server TabICLv2 re-reads its 30k-row context for every batch, so
+            # thousands of SHAP/LIME queries would take many minutes. The risk itself
+            # always comes from the full stack; explanations use the fast surrogate.
             return sur, "surrogate"
-        if self._full_cost is None:
-            probe = self.stack.background[FEATURE_NAMES].sample(64, replace=True, random_state=0)
-            t = time.perf_counter()
-            self.predict_fn(probe)
-            self._full_cost = (time.perf_counter() - t) / 64
-            log.info("full-stack cost %.4f s/row", self._full_cost)
-        rows = s.shap_nsamples * s.shap_background + s.lime_samples
-        if self._full_cost * rows <= s.explain_budget_s:
-            return self.predict_fn, "full stack"
-        return sur, "surrogate"
+        return self.predict_fn, "full stack"
 
     def explain(self, record: Dict) -> Dict:
         t0 = time.perf_counter()
@@ -183,14 +181,14 @@ class ModelService:
                 "lime": dict(zip(FEATURE_NAMES, li)), "factors": explain.factor_list(x, sh["values"]),
                 "reliability": explain.reliability(sh["values"], li)}
 
-    def counterfactuals(self, record: Dict) -> Dict:
+    def counterfactuals(self, record: Dict, risk_before: Optional[float] = None) -> Dict:
         t0 = time.perf_counter()
         s = get_settings()
         x = records_to_frame([record])
         try:
             return counterfactual.counterfactuals(x, self.predict_fn, self.stack.background, float(self.stack.threshold),
                                               surrogate_predict=self.surrogate_fn(),
-                                              sample_size=s.dice_sample_size)
+                                              sample_size=s.dice_sample_size, risk_before=risk_before)
         finally:
             self.timings["counterfactuals"] = time.perf_counter() - t0
 

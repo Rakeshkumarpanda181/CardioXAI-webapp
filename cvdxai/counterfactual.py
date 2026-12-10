@@ -95,12 +95,14 @@ def _dice_frame(df: pd.DataFrame) -> pd.DataFrame:
 
 def counterfactuals(x: pd.DataFrame, full_predict: Callable, background: pd.DataFrame, threshold: float,
                     surrogate_predict: Optional[Callable] = None, total_cfs: int = 3,
-                    sample_size: int = 1000, seed: int = 0) -> Dict:
+                    sample_size: int = 1000, seed: int = 0, risk_before: Optional[float] = None) -> Dict:
+    """Search with the (fast) surrogate for every set and target first, then re-score
+    all candidates with the full framework in ONE batch, so the slow model runs once."""
     import dice_ml
 
     search_predict = surrogate_predict or full_predict
     row = x[FEATURE_NAMES].iloc[0].astype(float)
-    p0 = float(full_predict(x[FEATURE_NAMES])[0])
+    p0 = float(risk_before) if risk_before is not None else float(full_predict(x[FEATURE_NAMES])[0])
     targets = []
     if p0 >= threshold:
         targets.append(("below the screening threshold", threshold))
@@ -110,36 +112,44 @@ def counterfactuals(x: pd.DataFrame, full_predict: Callable, background: pd.Data
 
     bg = _dice_frame(background)
     query = _dice_frame(x)
-    results = {"risk_before": p0, "threshold": threshold, "sets": []}
+    plan = []  # (set_name, perm, [(target_name, t, candidates)])
     for set_name, names in (("lifestyle", LIFESTYLE), ("extended", EXTENDED)):
         perm = permitted(row, names)
+        found = []
+        if perm:
+            for target_name, t in targets:
+                model = _RescaledModel(search_predict, t)
+                data_df = bg.copy()
+                data_df[OUTCOME] = (model.predict_proba(bg)[:, 1] >= 0.5).astype(int)
+                if data_df[OUTCOME].nunique() < 2:  # DiCE needs both classes in the data
+                    data_df.loc[data_df.index[0], OUTCOME] = 1 - data_df[OUTCOME].iloc[0]
+                d = dice_ml.Data(dataframe=data_df, continuous_features=CONTINUOUS, outcome_name=OUTCOME)
+                m = dice_ml.Model(model=model, backend="sklearn")
+                exp = dice_ml.Dice(d, m, method="random")
+                try:
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        res = exp.generate_counterfactuals(
+                            query, total_CFs=total_cfs, desired_class=0, features_to_vary=list(perm),
+                            permitted_range=perm, sample_size=sample_size, random_seed=seed, verbose=False)
+                    cf_df = res.cf_examples_list[0].final_cfs_df
+                except Exception:  # DiCE raises when nothing is found
+                    cf_df = None
+                if cf_df is not None and len(cf_df):
+                    found.append((target_name, t, cf_df[FEATURE_NAMES].astype(float).drop_duplicates()))
+        plan.append((set_name, perm, found))
+
+    allc = [c for _, _, found in plan for _, _, c in found]
+    scores = iter(full_predict(pd.concat(allc, ignore_index=True)) if allc else [])  # one full-stack call
+    results = {"risk_before": p0, "threshold": threshold, "sets": []}
+    for set_name, perm, found in plan:
         entry = {"set": set_name, "varied": list(perm), "target": None, "counterfactuals": []}
+        scored = [(tn, t, c, [next(scores) for _ in range(len(c))]) for tn, t, c in found]
         if not perm:
             entry["note"] = "No factor in this set can change in the healthy direction."
             results["sets"].append(entry)
             continue
-        for target_name, t in targets:
-            model = _RescaledModel(search_predict, t)
-            data_df = bg.copy()
-            data_df[OUTCOME] = (model.predict_proba(bg)[:, 1] >= 0.5).astype(int)
-            if data_df[OUTCOME].nunique() < 2:  # DiCE needs both classes in the data
-                data_df.loc[data_df.index[0], OUTCOME] = 1 - data_df[OUTCOME].iloc[0]
-            d = dice_ml.Data(dataframe=data_df, continuous_features=CONTINUOUS, outcome_name=OUTCOME)
-            m = dice_ml.Model(model=model, backend="sklearn")
-            exp = dice_ml.Dice(d, m, method="random")
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    res = exp.generate_counterfactuals(
-                        query, total_CFs=total_cfs, desired_class=0, features_to_vary=list(perm),
-                        permitted_range=perm, sample_size=sample_size, random_seed=seed, verbose=False)
-                cf_df = res.cf_examples_list[0].final_cfs_df
-            except Exception:  # DiCE raises when nothing is found
-                cf_df = None
-            if cf_df is None or len(cf_df) == 0:
-                continue
-            cands = cf_df[FEATURE_NAMES].astype(float).drop_duplicates()
-            p_new = full_predict(cands)  # re-score with the full framework
+        for target_name, t, cands, p_new in scored:
             kept = []
             for (_, cf), p in sorted(zip(cands.iterrows(), p_new), key=lambda z: z[1]):
                 ch = _changes(row, cf)

@@ -51,7 +51,7 @@ def run_explanations(pid: int):
             p.counterfactual_status = "running"
             db.commit()
             try:
-                p.counterfactuals = model_service.counterfactuals(p.inputs)
+                p.counterfactuals = model_service.counterfactuals(p.inputs, risk_before=p.risk)
                 p.counterfactual_status = "done"
             except Exception:
                 log.exception("counterfactuals failed for %s", pid)

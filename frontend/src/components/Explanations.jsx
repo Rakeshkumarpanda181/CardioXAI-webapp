@@ -33,7 +33,7 @@ export function FactorsPanel({ p, onRetry }) {
           </ul>
         )
       })()}
-      {ex?.explained_model === 'surrogate' && <p className="mt-3 text-xs text-muted">Explanation computed on the LightGBM base model, because the full stack is too slow on this server’s CPU. The risk itself always comes from the full TabICLv2–TabM stack.</p>}
+      {ex?.explained_model === 'surrogate' && <p className="mt-3 text-xs text-muted">Explanation computed on the CatBoost base model for speed on this CPU server. The risk itself always comes from the full TabICLv2–TabM stack.</p>}
     </section>
   )
 }
