@@ -13,7 +13,7 @@ export function RiskPanel({ p }) {
         <div>
           <h2 id="risk-h" className="label">Estimated risk of coronary heart disease or heart attack</h2>
           <div className="mt-2 flex flex-wrap items-baseline gap-3">
-            <span className={`text-5xl font-bold leading-none ${b.text}`}>{pct(p.risk)}</span>
+            <span className={`text-4xl font-bold leading-none sm:text-5xl ${b.text}`}>{pct(p.risk)}</span>
             <BandBadge band={p.band} />
           </div>
           <p className="mt-3 max-w-xl text-sm text-muted">
@@ -21,7 +21,7 @@ export function RiskPanel({ p }) {
             the disease (90% interval {pct(u.interval_low)}–{pct(u.interval_high)}). Model confidence: <strong className="text-ink">{u.confidence}</strong>.
           </p>
         </div>
-        <div className={`max-w-sm rounded-xl p-4 ${b.bg}`}>
+        <div className={`w-full rounded-xl p-4 sm:max-w-sm ${b.bg}`}>
           <p className={`label ${b.text}`}>Suggested next step</p>
           <p className="mt-1 text-sm leading-relaxed">{p.action}</p>
         </div>
@@ -32,15 +32,16 @@ export function RiskPanel({ p }) {
           <div className="absolute inset-x-0 top-3.5 h-2.5 rounded-full bg-[#edf1f5]" />
           <div className="absolute top-3.5 h-2.5 rounded-full bg-brand-100"
             style={{ left: x(u.interval_low), width: `calc(${x(u.interval_high)} - ${x(u.interval_low)})` }} />
-          <div className="absolute top-1.5 h-6 w-1 -translate-x-1/2 rounded bg-ink" style={{ left: x(p.risk) }} />
           <div className="absolute inset-y-0 border-l-2 border-dashed border-mod" style={{ left: x(p.threshold) }} />
           <div className="absolute inset-y-0 border-l-2 border-dashed border-high" style={{ left: x(0.2) }} />
+          <div className="absolute top-1.5 h-6 w-1.5 -translate-x-1/2 rounded bg-ink" style={{ left: x(p.risk) }} />
         </div>
-        <div className="relative h-5 text-xs text-muted">
-          <span className="absolute left-0">0%</span>
-          <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: x(p.threshold) }}>{pct(p.threshold)} threshold</span>
-          <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: x(0.2) }}>20% high</span>
-          <span className="absolute right-0">{Math.round(max * 100)}%</span>
+        <div className="flex justify-between text-xs text-muted"><span>0%</span><span>{Math.round(max * 100)}%</span></div>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="h-3 w-1.5 rounded bg-ink" />This patient {pct(p.risk)}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-brand-100" />Similar patients {pct(u.interval_low)}–{pct(u.interval_high)}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l-2 border-dashed border-mod" />Screening threshold {pct(p.threshold)}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-3 border-l-2 border-dashed border-high" />High risk 20%</span>
         </div>
       </div>
       <p className="sr-only">Risk {pct(p.risk)}, screening threshold {pct(p.threshold)}, high-risk line 20%.</p>

@@ -45,11 +45,22 @@ function Doctors() {
         <input className="field lg:col-span-1" placeholder="Hospital" aria-label="Hospital" value={form.hospital} onChange={(e) => setForm({ ...form, hospital: e.target.value })} />
         <select className="field" aria-label="Role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}><option value="doctor">Doctor</option><option value="admin">Admin</option></select>
         <input className="field" type="password" placeholder="Temporary password (8+)" aria-label="Temporary password" minLength={8} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <button className="btn-primary"><UserPlus className="size-4" aria-hidden="true" /> Add</button>
+        <button className="btn-primary sm:col-span-2 lg:col-span-1"><UserPlus className="size-4" aria-hidden="true" /> Add</button>
       </form>
       {msg === 'added' ? <p className="text-sm font-semibold text-[#166534]">Account added. Share the temporary password in person.</p> : <ErrorNote>{msg}</ErrorNote>}
       {!list ? <Spinner /> : (
-        <div className="overflow-x-auto">
+        <>
+        <ul className="divide-y divide-line sm:hidden">{list.map((d) => (
+          <li key={d.id} className="flex items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{d.name} <span className="font-normal capitalize text-muted">· {d.role}</span></p>
+              <p className="truncate text-xs text-muted">{d.email}{d.hospital ? ` · ${d.hospital}` : ''}</p>
+              <p className={`text-xs font-medium ${d.is_active ? 'text-[#166534]' : 'text-high'}`}>{d.is_active ? 'Active' : 'Disabled'}</p>
+            </div>
+            {d.id !== user.id && <button className="btn-secondary shrink-0" onClick={() => toggle(d)}>{d.is_active ? 'Disable' : 'Enable'}</button>}
+          </li>))}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="text-left text-muted"><tr className="border-b border-line">{['Name', 'Email', 'Hospital', 'Role', 'Status', ''].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
             <tbody>{list.map((d) => (
@@ -61,6 +72,7 @@ function Doctors() {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </section>
   )
@@ -80,12 +92,12 @@ export default function Admin() {
           <Download className="size-4" aria-hidden="true" /> Export anonymised CSV</button>}>
         Live results of the hospital study: how the model performs on confirmed diagnoses and how doctors rate it.
       </PageHeader>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <Stat label="Assessments" value={s.predictions} hint={`low ${s.bands.low || 0} · moderate ${s.bands.moderate || 0} · high ${s.bands.high || 0}`} />
         <Stat label="Active doctors" value={s.doctors} />
         <Stat label="Feedback given" value={s.feedback.n} />
         <Stat label="Mean trust (1–5)" value={f2(s.feedback.mean_trust)} hint={`usefulness ${f2(s.feedback.mean_usefulness)}`} />
-        <Stat label="Mean explanation reliability" value={s.mean_reliability != null ? pct(s.mean_reliability, 0) : '—'} />
+        <Stat label="Mean reliability" value={s.mean_reliability != null ? pct(s.mean_reliability, 0) : '—'} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="card">
@@ -99,13 +111,13 @@ export default function Admin() {
                 <div><dt className="label">Mean predicted</dt><dd className="mt-1 text-lg font-bold">{pct(v.mean_predicted)}</dd></div>
                 <div><dt className="label">Observed rate</dt><dd className="mt-1 text-lg font-bold">{pct(v.observed_rate)}</dd></div>
               </dl>
-              <table className="mt-4 w-full text-sm">
+              <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[360px] text-sm">
                 <thead className="text-left text-muted"><tr className="border-b border-line">{['Group', 'n', 'Cases', 'Recall', 'AUROC'].map((h) => <th key={h} className="py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>{Object.entries(v.by_group).map(([g, x]) => (
                   <tr key={g} className="border-b border-line last:border-0"><td className="py-2 pr-3 capitalize">{g}</td><td className="py-2 pr-3">{x.n}</td><td className="py-2 pr-3">{x.cases}</td>
                     <td className="py-2 pr-3">{x.recall != null ? pct(x.recall, 0) : '—'}</td><td className="py-2 pr-3">{f3(x.auroc)}</td></tr>))}
                 </tbody>
-              </table>
+              </table></div>
               <p className="mt-3 text-xs text-muted">Small numbers are unstable; report confidence intervals from the exported CSV in the thesis.</p>
             </>
           )}

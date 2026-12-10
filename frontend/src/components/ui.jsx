@@ -25,7 +25,7 @@ export function ErrorNote({ children }) {
 
 export function BandBadge({ band }) {
   const b = BAND[band] || BAND.low
-  return <span className={`rounded-full px-3 py-1 text-xs font-bold ${b.bg} ${b.text}`}>{b.label} risk</span>
+  return <span className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${b.bg} ${b.text}`}>{b.label} risk</span>
 }
 
 export function Stat({ label, value, hint }) {
@@ -45,12 +45,27 @@ export function Bar({ value, max = 1, color = 'bg-brand-600' }) {
 
 export function PageHeader({ title, children, actions }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+    <div className="mb-5 flex flex-col gap-4 sm:mb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
         {children && <p className="mt-1 max-w-3xl text-sm text-muted">{children}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&>*:only-child]:col-span-2">{actions}</div>}
     </div>
   )
 }
+
+export function Logo({ size = 28, light = false }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={light ? '#FFFFFF' : '#0B5C8C'} strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z" />
+      <path d="M3 12h4l2-3 3 6 2-3h7" />
+    </svg>
+  )
+}
+
+const DT = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const D = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+export const fmtDateTime = (v) => (v ? DT.format(new Date(v)) : '—')
+export const fmtDate = (v) => (v ? D.format(new Date(v)) : '—')

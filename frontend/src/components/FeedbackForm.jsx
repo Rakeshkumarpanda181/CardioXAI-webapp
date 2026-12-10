@@ -6,15 +6,14 @@ function Scale({ label, value, onChange, low, high }) {
   return (
     <fieldset>
       <legend className="text-sm font-medium">{label}</legend>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted">{low}</span>
+      <div className="mt-2 grid max-w-xs grid-cols-5 gap-2">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" aria-pressed={value === n} aria-label={`${label}: ${n} of 5`}
             onClick={() => onChange(n)}
-            className={`size-11 rounded-lg border text-sm font-semibold ${value === n ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c7d0da] bg-white hover:bg-ground'}`}>{n}</button>
+            className={`h-11 rounded-lg border text-sm font-semibold ${value === n ? 'border-brand-600 bg-brand-600 text-white' : 'border-[#c7d0da] bg-white hover:bg-ground'}`}>{n}</button>
         ))}
-        <span className="text-xs text-muted">{high}</span>
       </div>
+      <div className="mt-1 flex max-w-xs justify-between text-xs text-muted"><span>{low}</span><span>{high}</span></div>
     </fieldset>
   )
 }

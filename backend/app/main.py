@@ -1,5 +1,6 @@
 """CardioXAI API – explainable early heart disease screening (PhD Objective 4)."""
 import logging
+import mimetypes
 import os
 import threading
 from contextlib import asynccontextmanager
@@ -16,6 +17,7 @@ from .routers import admin, auth, model, predictions
 from .security import hash_password
 from .services.model_service import model_service
 
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("cardioxai")
 settings = get_settings()

@@ -5,7 +5,7 @@ import { api, download } from '../api'
 import { CounterfactualPanel, FactorsPanel, PatientTextPanel, ReliabilityPanel } from '../components/Explanations'
 import FeedbackForm from '../components/FeedbackForm'
 import { AttentionPanel, RiskPanel } from '../components/RiskPanel'
-import { ErrorNote, PageHeader, Spinner } from '../components/ui'
+import { ErrorNote, PageHeader, Spinner, fmtDateTime } from '../components/ui'
 
 const busy = (s) => s === 'pending' || s === 'running'
 
@@ -43,7 +43,7 @@ export default function Result() {
             <Download className="size-4" aria-hidden="true" /> PDF report</button>
           <Link to="/assess" className="btn-primary"><Plus className="size-4" aria-hidden="true" /> New assessment</Link>
         </>}>
-        {new Date(p.created_at).toLocaleString()} · model {p.model_version}
+        {fmtDateTime(p.created_at)} · model {p.model_version}
       </PageHeader>
       <RiskPanel p={p} />
       <div className="grid gap-5 lg:grid-cols-2">

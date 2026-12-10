@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ClipboardPlus } from 'lucide-react'
+import { ChevronRight, ClipboardPlus } from 'lucide-react'
 import { api, pct } from '../api'
 import { useAuth } from '../auth'
-import { BandBadge, PageHeader, Spinner } from '../components/ui'
+import { BandBadge, fmtDateTime, PageHeader, Spinner } from '../components/ui'
 
 const STEPS = [
   ['Enter 22 answers', 'Chronic conditions, lifestyle, health status and demographics. No identifiers.'],
@@ -22,48 +22,63 @@ export default function Dashboard() {
     api.info().then(setInfo).catch(() => {})
   }, [])
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <PageHeader title={`Welcome, ${user.name}`}
         actions={<Link to="/assess" className="btn-primary"><ClipboardPlus className="size-4" aria-hidden="true" /> New assessment</Link>}>
         Screen adults for coronary heart disease from 22 low-cost questions and see why the model decided as it did.
       </PageHeader>
+
       {info?.demo && (
         <p className="rounded-xl border border-[#f5d9a8] bg-mod-bg px-4 py-3 text-sm text-mod">
-          Demo model loaded ({info.data_source}). Its scores are for testing the app only. Deploy the model trained on BRFSS 2024 before any study.
+          A demo model trained on synthetic data is loaded. Its scores are for testing the app only.
         </p>
       )}
-      <section className="card">
-        <h2 className="text-base font-bold">How an assessment works</h2>
-        <ol className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {STEPS.map(([t, d], i) => (
-            <li key={t} className="rounded-xl bg-ground p-4">
-              <p className="text-xs font-bold text-brand-600">Step {i + 1}</p>
-              <p className="mt-1 text-sm font-semibold">{t}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">{d}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section className="card">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-bold">Recent assessments</h2>
-          {recent && <Link to="/history" className="text-sm font-semibold text-brand-600 hover:underline">All {recent.total}</Link>}
-        </div>
-        {!recent ? <div className="mt-4"><Spinner /></div> : recent.items.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No assessments yet. Start with “New assessment”; the “Fill sample patient” button helps for a first try.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-line">
-            {recent.items.map((r) => (
-              <li key={r.id}>
-                <Link to={`/predictions/${r.id}`} className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 hover:bg-ground">
-                  <span className="text-sm font-medium">#{r.id} · {new Date(r.created_at).toLocaleString()}</span>
-                  <span className="flex items-center gap-3 text-sm"><strong className="tabular-nums">{pct(r.risk)}</strong><BandBadge band={r.band} /></span>
-                </Link>
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section className="card lg:col-span-3" aria-labelledby="recent-h">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="recent-h" className="text-base font-bold">Recent assessments</h2>
+            {recent?.total > 0 && <Link to="/history" className="text-sm font-semibold text-brand-600 hover:underline">View all {recent.total}</Link>}
+          </div>
+          {!recent ? <div className="mt-4"><Spinner /></div> : recent.items.length === 0 ? (
+            <div className="mt-4 rounded-xl bg-ground p-5 text-center">
+              <p className="text-sm text-muted">No assessments yet.</p>
+              <Link to="/assess" className="btn-primary mt-3">Start the first one</Link>
+            </div>
+          ) : (
+            <ul className="mt-2 divide-y divide-line">
+              {recent.items.map((r) => (
+                <li key={r.id}>
+                  <Link to={`/predictions/${r.id}`} className="-mx-2 flex min-h-14 items-center gap-3 rounded-lg px-2 py-2 hover:bg-ground">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold">Assessment #{r.id}</p>
+                      <p className="text-xs text-muted">{fmtDateTime(r.created_at)}</p>
+                    </div>
+                    <strong className="tabular-nums">{pct(r.risk)}</strong>
+                    <BandBadge band={r.band} />
+                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="card lg:col-span-2" aria-labelledby="how-h">
+          <h2 id="how-h" className="text-base font-bold">How an assessment works</h2>
+          <ol className="mt-3 space-y-3">
+            {STEPS.map(([t, d], i) => (
+              <li key={t} className="flex gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
+                <div>
+                  <p className="text-sm font-semibold">{t}</p>
+                  <p className="text-xs leading-relaxed text-muted">{d}</p>
+                </div>
               </li>
             ))}
-          </ul>
-        )}
-      </section>
+          </ol>
+        </section>
+      </div>
     </div>
   )
 }
