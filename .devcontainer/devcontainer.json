@@ -1,0 +1,17 @@
+{
+  "name": "CardioXAI",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "postCreateCommand": "bash scripts/codespace-setup.sh",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "CardioXAI app", "onAutoForward": "notify" } },
+  "secrets": {
+    "DATABASE_URL": { "description": "Supabase session-pooler URI, with the database password" },
+    "ADMIN_EMAIL": { "description": "Email of the first admin account" },
+    "ADMIN_PASSWORD": { "description": "Password of the first admin account (8+ characters)" },
+    "HF_TOKEN": { "description": "Hugging Face READ token, to download the private model" }
+  }
+}

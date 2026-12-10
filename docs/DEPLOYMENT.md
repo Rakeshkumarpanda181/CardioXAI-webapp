@@ -129,3 +129,22 @@ Redeploy after a code change: in Cloud Shell `cd CardioXAI-webapp && git pull &&
 
 Cost: Cloud Run's free tier covers light use; image storage (≈2–3 GB in Artifact Registry) and build minutes are
 small and come out of the trial credit. Set a budget alert: *Billing → Budgets & alerts → Create budget* (e.g. ₹500).
+
+---
+
+## GitHub Codespaces (free, no payment card)
+
+The app runs in a GitHub cloud machine (4 cores, 16 GB) started from the repository. Free personal accounts get
+120 core-hours a month, which is about 30 hours on this machine. The app is not online 24/7: start it for a demo
+or a study session; the codespace stops itself after a period without activity.
+
+1. **Secrets, once:** GitHub → your profile → *Settings → Codespaces → Codespaces secrets → New secret*, with
+   repository access to `CardioXAI-webapp`: `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `HF_TOKEN`
+   (Hugging Face **Read** token). The codespace creation page also lists them.
+2. **Create the codespace:** repository page → green **Code** button → **Codespaces** tab → **Create codespace on
+   main**. The first setup installs everything (about 10–15 minutes).
+3. **Start the app:** in the codespace terminal run `bash scripts/start-app.sh`. It prints the public link
+   (`https://<codespace-name>-8000.app.github.dev`); the model is ready 1–2 minutes later.
+4. **Next time:** github.com/codespaces → open the same codespace → `bash scripts/start-app.sh` (starts in about a
+   minute). Stop it from github.com/codespaces when finished to save hours.
+
