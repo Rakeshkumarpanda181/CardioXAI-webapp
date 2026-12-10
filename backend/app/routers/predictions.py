@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.responses import Response
@@ -9,7 +10,7 @@ from cvdxai.explain import patient_text
 from cvdxai.features import validate_record
 
 from ..db import Doctor, Feedback, Prediction, SessionLocal, audit, get_db, utcnow
-from ..schemas import FeedbackIn, FeedbackOut, Page, PatientInput, PatientText, PredictionOut, PredictionSummary
+from ..schemas import DeleteIn, FeedbackIn, FeedbackOut, Page, PatientInput, PatientText, PredictionOut, PredictionSummary
 from ..security import current_doctor
 from ..services.model_service import model_service
 from ..services.report import build_pdf
@@ -105,17 +106,63 @@ def create(body: PatientInput, tasks: BackgroundTasks, db: Session = Depends(get
 
 
 @router.get("", response_model=Page)
-def list_predictions(limit: int = Query(25, le=200), offset: int = 0, db: Session = Depends(get_db),
-                     doc: Doctor = Depends(current_doctor)):
-    q = select(Prediction).order_by(Prediction.id.desc())
-    cq = select(func.count(Prediction.id))
+def list_predictions(limit: int = Query(25, le=200), offset: int = 0,
+                     band: Optional[str] = Query(None, pattern="^(low|moderate|high)$"),
+                     diagnosis: Optional[str] = Query(None, pattern="^(unknown|cvd|no_cvd)$"),
+                     q: Optional[str] = Query(None, max_length=20),
+                     db: Session = Depends(get_db), doc: Doctor = Depends(current_doctor)):
+    """Assessment list with optional filters: risk band, diagnosis status and '#id' search."""
+    conds = []
     if doc.role != "admin":
-        q, cq = q.where(Prediction.doctor_id == doc.id), cq.where(Prediction.doctor_id == doc.id)
-    rows = db.scalars(q.limit(limit).offset(offset)).all()
+        conds.append(Prediction.doctor_id == doc.id)
+    if band:
+        conds.append(Prediction.band == band)
+    if diagnosis == "unknown":
+        conds.append(~Prediction.id.in_(select(Feedback.prediction_id).where(Feedback.diagnosis.in_(("cvd", "no_cvd")))))
+    elif diagnosis:
+        conds.append(Prediction.id.in_(select(Feedback.prediction_id).where(Feedback.diagnosis == diagnosis)))
+    if q:
+        digits = q.strip().lstrip("#")
+        if digits.isdigit():
+            conds.append(Prediction.id == int(digits))
+        else:
+            return Page(items=[], total=0)
+    rows = db.scalars(select(Prediction).where(*conds).order_by(Prediction.id.desc()).limit(limit).offset(offset)).all()
     items = [PredictionSummary(id=r.id, risk=r.risk, band=r.band, confidence=r.uncertainty.get("confidence", ""),
                                created_at=r.created_at, doctor_name=r.doctor.name, has_feedback=r.feedback is not None,
                                diagnosis=r.feedback.diagnosis if r.feedback else "unknown") for r in rows]
-    return Page(items=items, total=db.scalar(cq) or 0)
+    return Page(items=items, total=db.scalar(select(func.count(Prediction.id)).where(*conds)) or 0)
+
+
+def _delete(db: Session, p: Prediction):
+    if p.feedback is not None:
+        db.delete(p.feedback)
+    db.delete(p)
+
+
+@router.delete("/{pid}", status_code=204)
+def delete_one(pid: int, db: Session = Depends(get_db), doc: Doctor = Depends(current_doctor)):
+    """Permanently delete one assessment (and its feedback). Doctors: their own; admins: any."""
+    p = _get(db, pid, doc)
+    _delete(db, p)
+    db.commit()
+    audit(db, "delete_prediction", doc.id, target=f"prediction:{pid}")
+    return Response(status_code=204)
+
+
+@router.post("/delete")
+def delete_many(body: DeleteIn, db: Session = Depends(get_db), doc: Doctor = Depends(current_doctor)):
+    """Permanently delete several assessments at once."""
+    done = []
+    for pid in sorted(set(body.ids)):
+        p = db.get(Prediction, pid)
+        if p and (doc.role == "admin" or p.doctor_id == doc.id):
+            _delete(db, p)
+            done.append(pid)
+    db.commit()
+    if done:
+        audit(db, "delete_prediction", doc.id, target=f"{len(done)} assessments")
+    return {"deleted": done}
 
 
 @router.get("/{pid}", response_model=PredictionOut)

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { api } from '../api'
 import { ErrorNote, PageHeader, Spinner } from '../components/ui'
@@ -56,8 +56,11 @@ function Field({ f, value, onChange }) {
 
 export default function Assess() {
   const nav = useNavigate()
+  const loc = useLocation()
+  const from = loc.state?.from
   const [schema, setSchema] = useState(null)
-  const [answers, setAnswers] = useState({})
+  const [answers, setAnswers] = useState(() => (loc.state?.answers
+    ? Object.fromEntries(Object.entries(loc.state.answers).map(([k, v]) => [k, String(v)])) : {}))
   const [consent, setConsent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -98,6 +101,11 @@ export default function Assess() {
         </>}>
         Answer the 22 questions with the patient. Do not enter a name, phone number, Aadhaar or hospital ID.
       </PageHeader>
+      {from && (
+        <p className="mb-4 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-700">
+          Answers copied from assessment #{from}. Change what you need and run again; #{from} stays unchanged.
+        </p>
+      )}
 
       <div className="space-y-4 sm:space-y-5">
         {schema.groups.map((g) => {

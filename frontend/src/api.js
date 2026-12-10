@@ -55,7 +55,13 @@ export const api = {
   predict: (answers) => request('/api/predictions', { method: 'POST', body: { answers, consent: true } }),
   prediction: (id) => request(`/api/predictions/${id}`),
   retry: (id) => request(`/api/predictions/${id}/explain`, { method: 'POST' }),
-  predictions: (limit = 25, offset = 0) => request(`/api/predictions?limit=${limit}&offset=${offset}`),
+  predictions: (limit = 25, offset = 0, filters = {}) => {
+    const qs = new URLSearchParams({ limit, offset })
+    Object.entries(filters).forEach(([k, v]) => { if (v) qs.set(k, v) })
+    return request(`/api/predictions?${qs}`)
+  },
+  deletePrediction: (id) => request(`/api/predictions/${id}`, { method: 'DELETE' }),
+  deletePredictions: (ids) => request('/api/predictions/delete', { method: 'POST', body: { ids } }),
   patientText: (id, lang) => request(`/api/predictions/${id}/patient-text?lang=${lang}`),
   feedback: (id, body) => request(`/api/predictions/${id}/feedback`, { method: 'PUT', body }),
   report: (id) => request(`/api/predictions/${id}/report.pdf`, { raw: true }),

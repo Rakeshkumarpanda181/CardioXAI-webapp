@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Download, Plus } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Download, PencilLine, Plus, Trash2 } from 'lucide-react'
 import { api, download } from '../api'
 import { CounterfactualPanel, FactorsPanel, PatientTextPanel, ReliabilityPanel } from '../components/Explanations'
 import FeedbackForm from '../components/FeedbackForm'
 import { AttentionPanel, RiskPanel } from '../components/RiskPanel'
-import { ErrorNote, PageHeader, Spinner, fmtDateTime } from '../components/ui'
+import { ConfirmDialog, ErrorNote, PageHeader, Spinner, fmtDateTime } from '../components/ui'
 
 const busy = (s) => s === 'pending' || s === 'running'
 
@@ -14,6 +14,13 @@ export default function Result() {
   const [p, setP] = useState(null)
   const [schema, setSchema] = useState(null)
   const [err, setErr] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const nav = useNavigate()
+  const remove = async () => {
+    setDeleting(true)
+    try { await api.deletePrediction(id); nav('/history', { replace: true, state: { deleted: [Number(id)] } }) } catch (e) { setErr(e.message); setDeleting(false); setConfirm(false) }
+  }
   const load = useCallback(() => api.prediction(id).then(setP).catch((e) => setErr(e.message)), [id])
 
   useEffect(() => { load(); api.schema().then(setSchema).catch(() => {}) }, [load])
@@ -41,10 +48,16 @@ export default function Result() {
         actions={<>
           <button className="btn-secondary" onClick={() => download(api.report(p.id), `cardioxai-report-${p.id}.pdf`)}>
             <Download className="size-4" aria-hidden="true" /> PDF report</button>
+          <Link to="/assess" state={{ answers: p.inputs, from: p.id }} className="btn-secondary"><PencilLine className="size-4" aria-hidden="true" /> Edit answers &amp; re-run</Link>
+          <button className="btn-secondary text-high" onClick={() => setConfirm(true)}><Trash2 className="size-4" aria-hidden="true" /> Delete</button>
           <Link to="/assess" className="btn-primary"><Plus className="size-4" aria-hidden="true" /> New assessment</Link>
         </>}>
         {fmtDateTime(p.created_at)} · model {p.model_version}
       </PageHeader>
+      <ConfirmDialog open={confirm} title={`Delete assessment #${p.id}?`} busy={deleting} onConfirm={remove} onCancel={() => setConfirm(false)}>
+        The risk result, explanations and feedback of this assessment are removed permanently. This cannot be undone,
+        and it will no longer count in the hospital validation study.
+      </ConfirmDialog>
       <RiskPanel p={p} />
       <div className="grid gap-5 lg:grid-cols-2">
         <FactorsPanel p={p} onRetry={retry} />

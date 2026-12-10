@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 
 export const BAND = {
@@ -69,3 +70,32 @@ const DT = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', ye
 const D = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 export const fmtDateTime = (v) => (v ? DT.format(new Date(v)) : '—')
 export const fmtDate = (v) => (v ? D.format(new Date(v)) : '—')
+
+
+// Accessible confirmation dialog (used for permanent deletes).
+export function ConfirmDialog({ open, title, children, confirmLabel = 'Delete', busy = false, onConfirm, onCancel }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (!busy) onCancel() }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-[#0b1b2b]/50"
+      aria-labelledby="confirm-title">
+      <div className="space-y-3 p-5 sm:p-6">
+        <h2 id="confirm-title" className="text-lg font-bold">{title}</h2>
+        <div className="text-sm text-muted">{children}</div>
+        <div className="grid grid-cols-2 gap-2 pt-2 sm:flex sm:justify-end">
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button type="button" onClick={onConfirm} disabled={busy}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-high px-4 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60">
+            {busy ? 'Deleting…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}

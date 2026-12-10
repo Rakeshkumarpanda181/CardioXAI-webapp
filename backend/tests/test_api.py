@@ -151,3 +151,20 @@ def test_login_rate_limit(client):
         assert client.post("/api/auth/login", data={"username": "limit@example.com", "password": "bad"}).status_code == 401
     r = client.post("/api/auth/login", data={"username": "limit@example.com", "password": "bad"})
     assert r.status_code == 429 and "Retry-After" in r.headers
+
+
+def test_filters_and_delete(client):
+    h = login(client)
+    ids = [client.post("/api/predictions", headers=h, json={"answers": PATIENT, "consent": True}).json()["id"] for _ in range(2)]
+    one = client.get(f"/api/predictions?q=%23{ids[0]}", headers=h).json()
+    assert one["total"] == 1 and one["items"][0]["id"] == ids[0]
+    band = one["items"][0]["band"]
+    assert all(i["band"] == band for i in client.get(f"/api/predictions?band={band}", headers=h).json()["items"])
+    assert client.get("/api/predictions?diagnosis=unknown", headers=h).json()["total"] >= 2
+    # a doctor cannot delete someone else's assessment
+    client.post("/api/admin/doctors", headers=h, json={"name": "Dr Other", "email": "other@example.com", "password": "OtherPass-1"})
+    other = login(client, "other@example.com", "OtherPass-1")
+    assert client.delete(f"/api/predictions/{ids[0]}", headers=other).status_code == 404
+    assert client.delete(f"/api/predictions/{ids[0]}", headers=h).status_code == 204
+    assert client.get(f"/api/predictions/{ids[0]}", headers=h).status_code == 404
+    assert client.post("/api/predictions/delete", headers=h, json={"ids": [ids[1], 999999]}).json()["deleted"] == [ids[1]]

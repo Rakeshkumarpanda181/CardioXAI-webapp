@@ -125,6 +125,10 @@ class PredictionSummary(BaseModel):
     diagnosis: str
 
 
+class DeleteIn(BaseModel):
+    ids: List[int] = Field(min_length=1, max_length=200)
+
+
 class PatientText(BaseModel):
     lang: str
     text: str

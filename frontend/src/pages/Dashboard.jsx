@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, ClipboardPlus } from 'lucide-react'
+import { ChevronRight, ClipboardPlus, FlaskConical } from 'lucide-react'
 import { api, pct } from '../api'
 import { useAuth } from '../auth'
 import { BandBadge, fmtDateTime, PageHeader, Spinner } from '../components/ui'
@@ -17,7 +17,9 @@ export default function Dashboard() {
   const { user } = useAuth()
   const [recent, setRecent] = useState(null)
   const [info, setInfo] = useState(null)
+  const [waiting, setWaiting] = useState(null)
   useEffect(() => {
+    api.predictions(1, 0, { diagnosis: 'unknown' }).then((d) => setWaiting(d.total)).catch(() => {})
     api.predictions(6).then(setRecent).catch(() => setRecent({ items: [], total: 0 }))
     api.info().then(setInfo).catch(() => {})
   }, [])
@@ -32,6 +34,18 @@ export default function Dashboard() {
         <p className="rounded-xl border border-[#f5d9a8] bg-mod-bg px-4 py-3 text-sm text-mod">
           A demo model trained on synthetic data is loaded. Its scores are for testing the app only.
         </p>
+      )}
+
+      {waiting > 0 && (
+        <Link to="/history" state={{ diagnosis: 'unknown' }}
+          className="card flex items-center gap-3 border-brand-100 hover:bg-brand-50">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700"><FlaskConical className="size-5" aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{waiting} assessment{waiting === 1 ? '' : 's'} waiting for a confirmed diagnosis</p>
+            <p className="text-xs text-muted">Add the test result once it is back. It is what validates the model in this hospital.</p>
+          </div>
+          <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+        </Link>
       )}
 
       <div className="grid gap-5 lg:grid-cols-5">

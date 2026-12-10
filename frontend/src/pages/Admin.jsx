@@ -26,7 +26,7 @@ function PerDay({ data }) {
 const ACTION = {
   login_ok: 'Signed in', login_failed: 'Failed sign-in', predict: 'New assessment', report_pdf: 'Downloaded PDF report',
   export_csv: 'Exported CSV', doctor_added: 'Added account', doctor_updated: 'Changed account',
-  temp_password_set: 'Set temporary password', reset_requested: 'Requested password reset', password_changed: 'Changed password',
+  temp_password_set: 'Set temporary password', reset_requested: 'Requested password reset', password_changed: 'Changed password', delete_prediction: 'Deleted assessment',
 }
 
 function ActivityLog() {
