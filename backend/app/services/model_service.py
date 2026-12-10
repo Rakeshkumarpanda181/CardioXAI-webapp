@@ -31,6 +31,7 @@ class ModelService:
         self.lock = threading.Lock()
         self.error: Optional[str] = None
         self._full_cost: Optional[float] = None  # seconds per row, measured once
+        self.timings: Dict[str, float] = {}       # last durations in seconds (diagnostics only)
 
     # -- loading -----------------------------------------------------------
     def resolve_dir(self) -> str:
@@ -98,7 +99,14 @@ class ModelService:
         return lambda X: base.predict_proba(np.asarray(pd.DataFrame(X)[FEATURE_NAMES], dtype=np.float32))[:, 1]
 
     # -- prediction ----------------------------------------------------------
+    def diagnostics(self) -> Dict:
+        tab = self.stack.bases.get("tabicl") if self.stack else None
+        return {"tabicl_cache": getattr(tab, "kv_cache", None) if tab else None,
+                "full_stack_s_per_row": None if self._full_cost is None else round(self._full_cost, 4),
+                "last_seconds": {k: round(v, 1) for k, v in self.timings.items()}}
+
     def predict(self, record: Dict) -> Dict:
+        t0 = time.perf_counter()
         s = get_settings()
         x = records_to_frame([record])
         with self.lock:
@@ -133,6 +141,7 @@ class ModelService:
             "observed_rate": local["observed_rate"], "interval_low": local["low"], "interval_high": local["high"],
             "neighbours": local["n"], "unusual_inputs": unusual,
         }
+        self.timings["predict"] = time.perf_counter() - t0
         return {"risk": p, "band": band, "threshold": thr, "attention": att, "uncertainty": uncertainty,
                 "action": action, "model_version": str(self.manifest.get("version", "unknown"))}
 
@@ -162,21 +171,28 @@ class ModelService:
         return sur, "surrogate"
 
     def explain(self, record: Dict) -> Dict:
+        t0 = time.perf_counter()
         s = get_settings()
         x = records_to_frame([record])
         fn, which = self._explainer_fn()
+        self.timings["explain_model_choice"] = time.perf_counter() - t0
         sh = explain.shap_values(fn, x, self.stack.background, nsamples=s.shap_nsamples, n_background=s.shap_background)
         li = explain.lime_weights(fn, x, self.stack.background, num_samples=s.lime_samples)
+        self.timings["explanations"] = time.perf_counter() - t0
         return {"explained_model": which, "base_value": sh["base_value"], "shap": dict(zip(FEATURE_NAMES, sh["values"])),
                 "lime": dict(zip(FEATURE_NAMES, li)), "factors": explain.factor_list(x, sh["values"]),
                 "reliability": explain.reliability(sh["values"], li)}
 
     def counterfactuals(self, record: Dict) -> Dict:
+        t0 = time.perf_counter()
         s = get_settings()
         x = records_to_frame([record])
-        return counterfactual.counterfactuals(x, self.predict_fn, self.stack.background, float(self.stack.threshold),
+        try:
+            return counterfactual.counterfactuals(x, self.predict_fn, self.stack.background, float(self.stack.threshold),
                                               surrogate_predict=self.surrogate_fn(),
                                               sample_size=s.dice_sample_size)
+        finally:
+            self.timings["counterfactuals"] = time.perf_counter() - t0
 
     @staticmethod
     def schema() -> Dict:

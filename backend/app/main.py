@@ -84,6 +84,20 @@ def health():
             "model_version": model_service.manifest.get("version")}
 
 
+@app.get("/api/health/details", tags=["meta"])
+def health_details():
+    """Speed diagnostics and queued explanation jobs (counts only, no patient data)."""
+    from sqlalchemy import func, select
+    from .db import Prediction, SessionLocal
+    db = SessionLocal()
+    try:
+        jobs = {f"{col}_{st}": n for col in ("explanation_status", "counterfactual_status")
+                for st, n in db.execute(select(getattr(Prediction, col), func.count()).group_by(getattr(Prediction, col))).all()}
+    finally:
+        db.close()
+    return {**health(), **(model_service.diagnostics() if model_service.ready else {}), "jobs": jobs}
+
+
 # Optional: serve the built React app from the same container (single-URL deployment)
 if settings.frontend_dist and os.path.isdir(settings.frontend_dist):
     dist = os.path.abspath(settings.frontend_dist)
