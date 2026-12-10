@@ -61,6 +61,29 @@ def run_explanations(pid: int):
         db.close()
 
 
+def resume_unfinished():
+    """After a restart, finish explanation jobs that were cut off (statuses left at pending/running)."""
+    if not model_service.ready:
+        return
+    db = SessionLocal()
+    try:
+        busy = ("pending", "running")
+        ids = db.scalars(select(Prediction.id).where(
+            (Prediction.explanation_status.in_(busy)) | (Prediction.counterfactual_status.in_(busy)))
+            .order_by(Prediction.id.desc()).limit(20)).all()
+        for pid in ids:
+            p = db.get(Prediction, pid)
+            if p.explanation_status == "running":
+                p.explanation_status = "pending"
+            if p.counterfactual_status == "running":
+                p.counterfactual_status = "pending"
+        db.commit()
+    finally:
+        db.close()
+    for pid in ids:
+        run_explanations(pid)
+
+
 @router.post("", response_model=PredictionOut, status_code=201)
 def create(body: PatientInput, tasks: BackgroundTasks, db: Session = Depends(get_db),
            doc: Doctor = Depends(current_doctor)):

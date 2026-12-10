@@ -98,11 +98,29 @@ class TabICLModel:
         from tabicl import TabICLClassifier
         self.X, self.y = np.asarray(X, np.float32), np.asarray(y, int)
         self.params = dict(n_estimators=int(n_estimators), random_state=int(seed))
-        self.model = TabICLClassifier(**self.params, device=device, kv_cache=kv_cache)
-        self.model.fit(self.X, self.y)
+        try:
+            self.model = TabICLClassifier(**self.params, device=device, kv_cache=kv_cache)
+            self.model.fit(self.X, self.y)
+            self.kv_cache = kv_cache
+        except Exception:  # cache too big for this machine: fall back to plain inference
+            if not kv_cache:
+                raise
+            import logging
+            logging.getLogger("cvdxai").exception("TabICLv2 kv_cache=%r failed; using no cache", kv_cache)
+            self.model = TabICLClassifier(**self.params, device=device, kv_cache=False)
+            self.model.fit(self.X, self.y)
+            self.kv_cache = False
 
     def predict_proba(self, X):
         return self.model.predict_proba(np.asarray(X, np.float32))
+
+
+def _kv_mode(v: str):
+    """TABICL_KV_CACHE: 0/false = off, 1/true/kv = full cache, repr = lighter cache (default)."""
+    v = (v or "").strip().lower()
+    if v in ("", "0", "false", "no", "off"):
+        return False
+    return "repr" if v == "repr" else True
 
 
 def fit_tabicl(Xr, y, seed=0, max_context=30_000, n_estimators=4, device=None, kv_cache=False):
@@ -261,7 +279,7 @@ class CVDStack:
                     prm = json.load(f)
                 bases[name] = TabICLModel(ctx["X"], ctx["y"], n_estimators=prm["n_estimators"],
                                           seed=prm["random_state"], device=device,
-                                          kv_cache=os.environ.get("TABICL_KV_CACHE", "0") == "1")
+                                          kv_cache=_kv_mode(os.environ.get("TABICL_KV_CACHE", "repr")))
         meta = AttentionMetaLearner.from_state(torch.load(os.path.join(path, "meta.pt"), map_location="cpu"), device)
         cal = np.load(os.path.join(path, "calibration.npz"))
         bg = pd.read_csv(os.path.join(path, "background.csv"))

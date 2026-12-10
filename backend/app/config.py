@@ -31,9 +31,11 @@ class Settings(BaseSettings):
     device: str = "cpu"
 
     # Explanation settings
-    shap_nsamples: int = 300
-    explain_model: str = "full"    # full | surrogate (faster on a small CPU when TabICLv2 is used)
-    lime_samples: int = 1000
+    shap_nsamples: int = 200
+    shap_background: int = 20
+    explain_model: str = "auto"    # auto | full | surrogate
+    explain_budget_s: float = 150  # auto: explain the full stack only if it fits this time budget
+    lime_samples: int = 600
     dice_sample_size: int = 1000
     dice_surrogate: str = "auto"   # auto | full | lightgbm | xgboost | catboost
     calibration_neighbours: int = 400

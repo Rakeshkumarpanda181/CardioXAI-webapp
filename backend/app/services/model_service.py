@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from typing import Dict, Optional
 
 import numpy as np
@@ -29,6 +30,7 @@ class ModelService:
         self.stack: Optional[CVDStack] = None
         self.lock = threading.Lock()
         self.error: Optional[str] = None
+        self._full_cost: Optional[float] = None  # seconds per row, measured once
 
     # -- loading -----------------------------------------------------------
     def resolve_dir(self) -> str:
@@ -134,14 +136,38 @@ class ModelService:
         return {"risk": p, "band": band, "threshold": thr, "attention": att, "uncertainty": uncertainty,
                 "action": action, "model_version": str(self.manifest.get("version", "unknown"))}
 
+    def _explainer_fn(self):
+        """Choose which model SHAP/LIME query.
+
+        full: the whole attention stack (most faithful, slow with TabICLv2 on a small CPU).
+        surrogate: the strongest fast base model.
+        auto: time the full stack on a small batch and use it when the whole
+        explanation fits the time budget; otherwise use the surrogate.
+        """
+        s = get_settings()
+        sur = self.surrogate_fn()
+        if s.explain_model == "full" or sur is None:
+            return self.predict_fn, "full stack"
+        if s.explain_model == "surrogate":
+            return sur, "surrogate"
+        if self._full_cost is None:
+            probe = self.stack.background[FEATURE_NAMES].sample(64, replace=True, random_state=0)
+            t = time.perf_counter()
+            self.predict_fn(probe)
+            self._full_cost = (time.perf_counter() - t) / 64
+            log.info("full-stack cost %.4f s/row", self._full_cost)
+        rows = s.shap_nsamples * s.shap_background + s.lime_samples
+        if self._full_cost * rows <= s.explain_budget_s:
+            return self.predict_fn, "full stack"
+        return sur, "surrogate"
+
     def explain(self, record: Dict) -> Dict:
         s = get_settings()
         x = records_to_frame([record])
-        sur = self.surrogate_fn() if s.explain_model == "surrogate" else None
-        fn = sur or self.predict_fn
-        sh = explain.shap_values(fn, x, self.stack.background, nsamples=s.shap_nsamples)
+        fn, which = self._explainer_fn()
+        sh = explain.shap_values(fn, x, self.stack.background, nsamples=s.shap_nsamples, n_background=s.shap_background)
         li = explain.lime_weights(fn, x, self.stack.background, num_samples=s.lime_samples)
-        return {"explained_model": "surrogate" if sur else "full stack", "base_value": sh["base_value"], "shap": dict(zip(FEATURE_NAMES, sh["values"])),
+        return {"explained_model": which, "base_value": sh["base_value"], "shap": dict(zip(FEATURE_NAMES, sh["values"])),
                 "lime": dict(zip(FEATURE_NAMES, li)), "factors": explain.factor_list(x, sh["values"]),
                 "reliability": explain.reliability(sh["values"], li)}
 

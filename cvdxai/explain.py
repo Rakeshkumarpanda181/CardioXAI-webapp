@@ -49,7 +49,9 @@ def lime_weights(predict: Callable, x: pd.DataFrame, background: pd.DataFrame,
     explainer = LimeTabularExplainer(
         bg, feature_names=FEATURE_NAMES, categorical_features=CATEGORICAL_IDX,
         mode="classification", discretize_continuous=True, random_state=seed)
-    fn = lambda a: np.column_stack([1 - predict(a), predict(a)])
+    def fn(a):
+        q = predict(a)
+        return np.column_stack([1 - q, q])
     exp = explainer.explain_instance(x[FEATURE_NAMES].to_numpy(float)[0], fn,
                                      num_features=len(FEATURE_NAMES), num_samples=num_samples)
     w = np.zeros(len(FEATURE_NAMES))

@@ -43,7 +43,15 @@ async def lifespan(app: FastAPI):
     init_db()
     bootstrap_admin()
     # load the model in the background so the server answers health checks at once
-    threading.Thread(target=model_service.load, daemon=True).start()
+    def _start():
+        model_service.load()
+        from .routers.predictions import resume_unfinished
+        try:
+            resume_unfinished()
+        except Exception:
+            logging.getLogger("cardioxai").exception("could not resume unfinished explanations")
+
+    threading.Thread(target=_start, daemon=True).start()
     yield
 
 
