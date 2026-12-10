@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Download, UserPlus } from 'lucide-react'
+import { Download, KeyRound, UserPlus } from 'lucide-react'
 import { api, download, pct } from '../api'
 import { useAuth } from '../auth'
-import { ErrorNote, PageHeader, Spinner, Stat } from '../components/ui'
+import { ErrorNote, fmtDateTime, PageHeader, Spinner, Stat } from '../components/ui'
 
 const f2 = (v) => (v == null ? '—' : v.toFixed(2))
 const f3 = (v) => (v == null ? '—' : v.toFixed(3))
@@ -20,6 +20,52 @@ function PerDay({ data }) {
         </div>
       ))}
     </div>
+  )
+}
+
+function ResetRequests() {
+  const [list, setList] = useState(null)
+  const [pw, setPw] = useState({})
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const load = () => api.resetRequests().then(setList).catch((e) => setErr(e.message))
+  useEffect(() => { load() }, [])
+  const setTemp = async (r) => {
+    setMsg(''); setErr('')
+    try { const x = await api.setTempPassword(r.id, pw[r.id] || ''); setMsg(x.message); setPw({ ...pw, [r.id]: '' }); load() } catch (e) { setErr(e.message) }
+  }
+  const dismiss = async (r) => { setMsg(''); setErr(''); try { await api.dismissReset(r.id); load() } catch (e) { setErr(e.message) } }
+  if (!list) return null
+  return (
+    <section className="card space-y-3" aria-labelledby="reset-h">
+      <h2 id="reset-h" className="flex items-center gap-2 text-base font-bold">
+        <KeyRound className="size-4" aria-hidden="true" /> Password reset requests
+        {list.length > 0 && <span className="rounded-full bg-high px-2 py-0.5 text-xs font-bold text-white">{list.length}</span>}
+      </h2>
+      {list.length === 0 ? <p className="text-sm text-muted">No open requests.</p> : (
+        <>
+          <p className="text-sm text-muted">Confirm the doctor's identity, set a temporary password and give it to them in person. They must choose a new one after signing in.</p>
+          <ul className="divide-y divide-line">
+            {list.map((r) => (
+              <li key={r.id} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{r.name}</p>
+                  <p className="truncate text-xs text-muted">{r.email}{r.hospital ? ` · ${r.hospital}` : ''} · requested {fmtDateTime(r.created_at)}</p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input className="field sm:w-60" type="text" autoComplete="off" placeholder="Temporary password (8+)" aria-label={`Temporary password for ${r.name}`}
+                    minLength={8} value={pw[r.id] || ''} onChange={(e) => setPw({ ...pw, [r.id]: e.target.value })} />
+                  <button className="btn-primary" disabled={(pw[r.id] || '').length < 8} onClick={() => setTemp(r)}>Set password</button>
+                  <button className="btn-secondary" onClick={() => dismiss(r)}>Dismiss</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {msg && <p className="text-sm font-semibold text-[#166534]" role="status">{msg}</p>}
+      <ErrorNote>{err}</ErrorNote>
+    </section>
   )
 }
 
@@ -128,6 +174,7 @@ export default function Admin() {
           <p className="mt-4 text-sm text-muted">Factors match the doctor's judgement: yes {s.feedback.factors_agree.yes || 0} · partly {s.feedback.factors_agree.partly || 0} · no {s.feedback.factors_agree.no || 0}</p>
         </section>
       </div>
+      <ResetRequests />
       <Doctors />
     </div>
   )

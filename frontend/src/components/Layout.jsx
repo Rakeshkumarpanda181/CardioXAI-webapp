@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ClipboardPlus, History, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react'
+import { BookOpen, ClipboardPlus, History, KeyRound, LayoutDashboard, LogOut, ShieldCheck } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { Logo } from './ui'
@@ -87,6 +87,9 @@ export default function Layout({ children }) {
               <p className="truncate text-sm font-semibold">{user?.name}</p>
               <p className="truncate text-xs capitalize text-muted">{user?.role}{user?.hospital ? ` · ${user.hospital}` : ''}</p>
             </div>
+            <NavLink to="/account" className="grid size-10 place-items-center rounded-lg text-muted hover:bg-ground hover:text-ink" aria-label="Change password" title="Change password">
+              <KeyRound className="size-[18px]" aria-hidden="true" />
+            </NavLink>
             <button onClick={signOut} className="grid size-10 place-items-center rounded-lg text-muted hover:bg-ground hover:text-ink" aria-label="Sign out" title="Sign out">
               <LogOut className="size-[18px]" aria-hidden="true" />
             </button>
@@ -114,6 +117,9 @@ export default function Layout({ children }) {
                   <p className="truncate text-xs text-muted">{user?.email}</p>
                   <div className="mt-2"><ModelStatus health={health} /></div>
                 </div>
+                <button role="menuitem" onClick={() => nav('/account')} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-ground">
+                  <KeyRound className="size-4" aria-hidden="true" /> Change password
+                </button>
                 <button role="menuitem" onClick={signOut} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-ground">
                   <LogOut className="size-4" aria-hidden="true" /> Sign out
                 </button>

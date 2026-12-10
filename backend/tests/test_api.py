@@ -116,3 +116,28 @@ def test_other_doctor_cannot_see(client):
                                                        "password": "doctor-pass-2"})
     h2 = login(client, "dr.two@example.org", "doctor-pass-2")
     assert client.get("/api/predictions/1", headers=h2).status_code == 404
+
+
+def test_forgot_password_flow(client):
+    admin = login(client)
+    r = client.post("/api/admin/doctors", headers=admin, json={
+        "name": "Dr Reset", "email": "reset@example.com", "hospital": "GGU", "role": "doctor", "password": "OldPass-123"})
+    assert r.status_code == 201, r.text
+    # same answer for known and unknown e-mails
+    a = client.post("/api/auth/forgot", json={"email": "reset@example.com"}).json()
+    b = client.post("/api/auth/forgot", json={"email": "nobody@example.com"}).json()
+    assert a == b
+    client.post("/api/auth/forgot", json={"email": "reset@example.com"})  # duplicate is ignored
+    reqs = client.get("/api/admin/reset-requests", headers=admin).json()
+    mine = [q for q in reqs if q["email"] == "reset@example.com"]
+    assert len(mine) == 1
+    r = client.post(f"/api/admin/reset-requests/{mine[0]['id']}/temp-password", headers=admin, json={"password": "TempPass-456"})
+    assert r.status_code == 200
+    doc = login(client, "reset@example.com", "TempPass-456")
+    assert client.get("/api/auth/me", headers=doc).json()["must_change_password"] is True
+    r = client.post("/api/auth/change-password", headers=doc, json={"current_password": "wrong", "new_password": "NewPass-789"})
+    assert r.status_code == 400
+    r = client.post("/api/auth/change-password", headers=doc, json={"current_password": "TempPass-456", "new_password": "NewPass-789"})
+    assert r.status_code == 200 and r.json()["must_change_password"] is False
+    assert client.post("/api/auth/login", data={"username": "reset@example.com", "password": "TempPass-456"}).status_code == 401
+    login(client, "reset@example.com", "NewPass-789")

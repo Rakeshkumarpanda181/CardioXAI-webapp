@@ -25,7 +25,7 @@ async function request(path, { method = 'GET', body, form, raw } = {}) {
     headers['Content-Type'] = 'application/json'
   }
   const res = await fetch(`${BASE}${path}`, { method, headers, body: payload })
-  if (res.status === 401 && path !== '/api/auth/login') {
+  if (res.status === 401 && !path.startsWith('/api/auth/login')) {
     token.clear()
     window.dispatchEvent(new Event('cardioxai:logout'))
   }
@@ -44,6 +44,11 @@ async function request(path, { method = 'GET', body, form, raw } = {}) {
 export const api = {
   login: (email, password) => request('/api/auth/login', { method: 'POST', form: { username: email, password } }),
   me: () => request('/api/auth/me'),
+  forgot: (email) => request('/api/auth/forgot', { method: 'POST', body: { email } }),
+  changePassword: (current_password, new_password) => request('/api/auth/change-password', { method: 'POST', body: { current_password, new_password } }),
+  resetRequests: () => request('/api/admin/reset-requests'),
+  setTempPassword: (id, password) => request(`/api/admin/reset-requests/${id}/temp-password`, { method: 'POST', body: { password } }),
+  dismissReset: (id) => request(`/api/admin/reset-requests/${id}/dismiss`, { method: 'POST' }),
   health: () => request('/api/health'),
   schema: () => request('/api/model/schema'),
   info: () => request('/api/model/info'),

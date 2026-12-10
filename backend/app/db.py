@@ -39,6 +39,18 @@ class Doctor(Base):
     predictions = relationship("Prediction", back_populates="doctor")
 
 
+class PasswordReset(Base):
+    """Forgot-password requests. The hospital admin sets a temporary password
+    (no e-mail server needed); the doctor must choose a new one at next sign-in."""
+    __tablename__ = "password_resets"
+    id = Column(Integer, primary_key=True)
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=False, index=True)
+    status = Column(String(20), default="requested")  # requested | temp_set | done
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    doctor = relationship("Doctor")
+
+
 class Prediction(Base):
     """One anonymised assessment. No name, phone, Aadhaar or hospital ID is stored."""
     __tablename__ = "predictions"

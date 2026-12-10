@@ -20,11 +20,13 @@ import Result from './pages/Result'
 import History from './pages/History'
 import Admin from './pages/Admin'
 import ModelCard from './pages/ModelCard'
+import Account from './pages/Account'
 
-function Protected({ children, admin }) {
+function Protected({ children, admin, account }) {
   const { user, loading } = useAuth()
   if (loading) return <div className="grid min-h-screen place-items-center"><Spinner label="Loading" /></div>
   if (!user) return <Navigate to="/login" replace />
+  if (user.must_change_password && !account) return <Navigate to="/account" replace />
   if (admin && user.role !== 'admin') return <Navigate to="/" replace />
   return <Layout>{children}</Layout>
 }
@@ -40,6 +42,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/predictions/:id" element={<Protected><Result /></Protected>} />
           <Route path="/history" element={<Protected><History /></Protected>} />
           <Route path="/model" element={<Protected><ModelCard /></Protected>} />
+<Route path="/account" element={<Protected account><Account /></Protected>} />
           <Route path="/admin" element={<Protected admin><Admin /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

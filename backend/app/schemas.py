@@ -16,8 +16,32 @@ class DoctorOut(BaseModel):
     hospital: str
     role: str
     is_active: bool
+    must_change_password: bool = False
 
     model_config = {"from_attributes": True}
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
+class ResetRequestOut(BaseModel):
+    id: int
+    doctor_id: int
+    name: str
+    email: str
+    hospital: str
+    status: str
+    created_at: datetime
+
+
+class TempPasswordIn(BaseModel):
+    password: str = Field(min_length=8, max_length=72)
 
 
 class DoctorCreate(BaseModel):

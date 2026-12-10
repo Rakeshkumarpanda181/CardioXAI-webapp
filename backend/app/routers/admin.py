@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from cvdxai.features import FEATURE_NAMES
 
-from ..db import Doctor, Prediction, get_db
-from ..schemas import DoctorCreate, DoctorOut, DoctorUpdate
+from ..db import Doctor, PasswordReset, Prediction, get_db, utcnow
+from ..schemas import DoctorCreate, DoctorOut, DoctorUpdate, ResetRequestOut, TempPasswordIn
 from ..security import admin_only, hash_password
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -50,6 +50,35 @@ def update_doctor(did: int, body: DoctorUpdate, db: Session = Depends(get_db), m
         d.password_hash = hash_password(body.password)
     db.commit()
     return d
+
+
+@router.get("/reset-requests", response_model=list[ResetRequestOut])
+def reset_requests(db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+    rows = db.scalars(select(PasswordReset).where(PasswordReset.status == "requested")
+                      .order_by(PasswordReset.created_at.desc())).all()
+    return [ResetRequestOut(id=r.id, doctor_id=r.doctor_id, name=r.doctor.name, email=r.doctor.email,
+                            hospital=r.doctor.hospital or "", status=r.status, created_at=r.created_at) for r in rows]
+
+
+@router.post("/reset-requests/{rid}/temp-password")
+def set_temp_password(rid: int, body: TempPasswordIn, db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+    r = db.get(PasswordReset, rid)
+    if not r or r.status != "requested":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found or already handled")
+    r.doctor.password_hash = hash_password(body.password)
+    r.status, r.resolved_at = "temp_set", utcnow()
+    db.commit()
+    return {"message": f"Temporary password set for {r.doctor.name}. They must change it after signing in."}
+
+
+@router.post("/reset-requests/{rid}/dismiss")
+def dismiss_request(rid: int, db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+    r = db.get(PasswordReset, rid)
+    if not r or r.status != "requested":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found or already handled")
+    r.status, r.resolved_at = "done", utcnow()
+    db.commit()
+    return {"message": "Request dismissed"}
 
 
 def _auroc(y, p):
