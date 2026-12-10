@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { KeyRound } from 'lucide-react'
-import { api } from '../api'
+import { api, token } from '../api'
 import { useAuth } from '../auth'
 import { ErrorNote, PageHeader } from '../components/ui'
 
@@ -21,7 +21,9 @@ export default function Account() {
     setBusy(true)
     try {
       const was = user.must_change_password
-      setUser(await api.changePassword(f.current, f.next))
+      const r = await api.changePassword(f.current, f.next)
+      token.set(r.access_token)
+      setUser(r.user)
       setF({ current: '', next: '', confirm: '' })
       setOk(true)
       if (was) nav('/', { replace: true })

@@ -21,6 +21,12 @@ class DoctorOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class TokenWithUser(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: DoctorOut
+
+
 class ForgotIn(BaseModel):
     email: str = Field(min_length=3, max_length=200)
 

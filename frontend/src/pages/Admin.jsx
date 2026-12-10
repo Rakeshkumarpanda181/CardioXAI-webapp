@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, KeyRound, UserPlus } from 'lucide-react'
+import { Download, KeyRound, ScrollText, UserPlus } from 'lucide-react'
 import { api, download, pct } from '../api'
 import { useAuth } from '../auth'
 import { ErrorNote, fmtDateTime, PageHeader, Spinner, Stat } from '../components/ui'
@@ -20,6 +20,36 @@ function PerDay({ data }) {
         </div>
       ))}
     </div>
+  )
+}
+
+const ACTION = {
+  login_ok: 'Signed in', login_failed: 'Failed sign-in', predict: 'New assessment', report_pdf: 'Downloaded PDF report',
+  export_csv: 'Exported CSV', doctor_added: 'Added account', doctor_updated: 'Changed account',
+  temp_password_set: 'Set temporary password', reset_requested: 'Requested password reset', password_changed: 'Changed password',
+}
+
+function ActivityLog() {
+  const [rows, setRows] = useState(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => { if (open && !rows) api.audit(100).then(setRows).catch(() => setRows([])) }, [open, rows])
+  return (
+    <details className="card" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-base font-bold">
+        <ScrollText className="size-4" aria-hidden="true" /> Activity log <span className="text-sm font-normal text-muted">(last 100 actions)</span>
+      </summary>
+      {open && (!rows ? <div className="mt-3"><Spinner /></div> : rows.length === 0 ? <p className="mt-3 text-sm text-muted">No activity yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {rows.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+              <span className={`font-semibold ${a.action === 'login_failed' ? 'text-high' : ''}`}>{ACTION[a.action] || a.action}</span>
+              <span className="text-muted">{a.doctor || a.target || '—'}{a.doctor && a.target ? ` · ${a.target}` : ''}</span>
+              <span className="ml-auto text-xs text-muted">{fmtDateTime(a.at)}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </details>
   )
 }
 
@@ -176,6 +206,7 @@ export default function Admin() {
       </div>
       <ResetRequests />
       <Doctors />
+      <ActivityLog />
     </div>
   )
 }

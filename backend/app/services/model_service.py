@@ -149,24 +149,46 @@ class ModelService:
         return {"risk": p, "band": band, "threshold": thr, "attention": att, "uncertainty": uncertainty,
                 "action": action, "model_version": str(self.manifest.get("version", "unknown"))}
 
-    def _explainer_fn(self):
-        """Choose which model SHAP/LIME query.
+    def chunked_predict_fn(self, X, chunk: int = 512) -> np.ndarray:
+        """Full stack in small chunks: the lock is released between chunks, so a doctor's
+        new prediction never waits behind a long explanation job."""
+        X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(np.asarray(X, dtype=float), columns=FEATURE_NAMES)
+        return np.concatenate([self.predict_fn(X.iloc[i:i + chunk]) for i in range(0, len(X), chunk)])
 
-        full: the whole attention stack (most faithful, slow with TabICLv2 on a small CPU).
-        surrogate: the strongest fast base model.
-        auto: time the full stack on a small batch and use it when the whole
-        explanation fits the time budget; otherwise use the surrogate.
+    def measure_full_stack(self) -> float:
+        """Seconds per row for the full stack, measured once on background rows."""
+        if self._full_cost is None:
+            probe = self.stack.background[FEATURE_NAMES].sample(64, replace=True, random_state=0)
+            self.predict_fn(probe.iloc[:2])  # warm-up
+            t = time.perf_counter()
+            self.predict_fn(probe)
+            self._full_cost = (time.perf_counter() - t) / len(probe)
+            log.info("full stack: %.4f s per row", self._full_cost)
+        return self._full_cost
+
+    def full_stack_affordable(self) -> bool:
+        s = get_settings()
+        tab = self.stack.bases.get("tabicl")
+        if tab is not None and getattr(tab, "kv_cache", False) is not True:
+            return False  # without the full context cache TabICLv2 is far too slow to probe
+        rows = s.shap_nsamples * s.shap_background + s.lime_samples
+        return self.measure_full_stack() * rows <= s.explain_budget_s
+
+    def _explainer_fn(self):
+        """Which model SHAP/LIME query.
+
+        full: the deployed attention stack itself (most faithful).
+        surrogate: the CatBoost base model (fast).
+        auto (default): the full stack whenever the whole explanation fits the time
+        budget on this server, otherwise the surrogate. The page says which was used.
         """
         s = get_settings()
         sur = self.surrogate_fn()
         if s.explain_model == "full" or sur is None:
-            return self.predict_fn, "full stack"
-        if s.explain_model == "surrogate" or (s.explain_model == "auto" and s.device == "cpu"):
-            # On a CPU server TabICLv2 re-reads its 30k-row context for every batch, so
-            # thousands of SHAP/LIME queries would take many minutes. The risk itself
-            # always comes from the full stack; explanations use the fast surrogate.
+            return self.chunked_predict_fn, "full stack"
+        if s.explain_model == "surrogate":
             return sur, "surrogate"
-        return self.predict_fn, "full stack"
+        return (self.chunked_predict_fn, "full stack") if self.full_stack_affordable() else (sur, "surrogate")
 
     def explain(self, record: Dict) -> Dict:
         t0 = time.perf_counter()

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from cvdxai.features import FEATURE_NAMES
 
-from ..db import Doctor, PasswordReset, Prediction, get_db, utcnow
+from ..db import AuditLog, Doctor, PasswordReset, Prediction, audit, get_db, utcnow
 from ..schemas import DoctorCreate, DoctorOut, DoctorUpdate, ResetRequestOut, TempPasswordIn
 from ..security import admin_only, hash_password
 
@@ -23,7 +23,7 @@ def doctors(db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
 
 
 @router.post("/doctors", response_model=DoctorOut, status_code=201)
-def add_doctor(body: DoctorCreate, db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+def add_doctor(body: DoctorCreate, db: Session = Depends(get_db), me: Doctor = Depends(admin_only)):
     email = body.email.lower()
     if db.scalar(select(Doctor).where(Doctor.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "A doctor with this email already exists")
@@ -32,6 +32,7 @@ def add_doctor(body: DoctorCreate, db: Session = Depends(get_db), _: Doctor = De
     db.add(d)
     db.commit()
     db.refresh(d)
+    audit(db, "doctor_added", me.id, target=f"doctor:{d.id}")
     return d
 
 
@@ -49,6 +50,7 @@ def update_doctor(did: int, body: DoctorUpdate, db: Session = Depends(get_db), m
     if body.password:
         d.password_hash = hash_password(body.password)
     db.commit()
+    audit(db, "doctor_updated", me.id, target=f"doctor:{d.id}")
     return d
 
 
@@ -61,13 +63,14 @@ def reset_requests(db: Session = Depends(get_db), _: Doctor = Depends(admin_only
 
 
 @router.post("/reset-requests/{rid}/temp-password")
-def set_temp_password(rid: int, body: TempPasswordIn, db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+def set_temp_password(rid: int, body: TempPasswordIn, db: Session = Depends(get_db), me: Doctor = Depends(admin_only)):
     r = db.get(PasswordReset, rid)
     if not r or r.status != "requested":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Request not found or already handled")
     r.doctor.password_hash = hash_password(body.password)
     r.status, r.resolved_at = "temp_set", utcnow()
     db.commit()
+    audit(db, "temp_password_set", me.id, target=f"doctor:{r.doctor_id}")
     return {"message": f"Temporary password set for {r.doctor.name}. They must change it after signing in."}
 
 
@@ -79,6 +82,13 @@ def dismiss_request(rid: int, db: Session = Depends(get_db), _: Doctor = Depends
     r.status, r.resolved_at = "done", utcnow()
     db.commit()
     return {"message": "Request dismissed"}
+
+
+@router.get("/audit")
+def audit_log(limit: int = 100, db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 500))).all()
+    return [{"id": a.id, "at": a.at, "action": a.action, "target": a.target, "ip": a.ip,
+             "doctor": a.doctor.name if a.doctor else None} for a in rows]
 
 
 def _auroc(y, p):
@@ -144,8 +154,9 @@ def stats(db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
 
 
 @router.get("/export.csv")
-def export(db: Session = Depends(get_db), _: Doctor = Depends(admin_only)):
+def export(db: Session = Depends(get_db), me: Doctor = Depends(admin_only)):
     """Anonymised predictions with feedback, for analysis in Python/R/Excel."""
+    audit(db, "export_csv", me.id)
     buf = io.StringIO()
     w = csv.writer(buf)
     head = (["prediction_id", "created_at", "doctor_id", "model_version", "risk", "band", "threshold", "confidence",

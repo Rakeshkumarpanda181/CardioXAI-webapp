@@ -63,6 +63,7 @@ export const api = {
   doctors: () => request('/api/admin/doctors'),
   addDoctor: (body) => request('/api/admin/doctors', { method: 'POST', body }),
   updateDoctor: (id, body) => request(`/api/admin/doctors/${id}`, { method: 'PATCH', body }),
+  audit: (limit = 100) => request(`/api/admin/audit?limit=${limit}`),
   exportCsv: () => request('/api/admin/export.csv', { raw: true }),
 }
 

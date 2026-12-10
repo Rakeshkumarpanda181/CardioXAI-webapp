@@ -33,6 +33,7 @@ export function FactorsPanel({ p, onRetry }) {
           </ul>
         )
       })()}
+      {ex?.explained_model === 'full stack' && <p className="mt-3 text-xs text-muted">Explanation computed on the full deployed TabICLv2–TabM attention stack.</p>}
       {ex?.explained_model === 'surrogate' && <p className="mt-3 text-xs text-muted">Explanation computed on the CatBoost base model for speed on this CPU server. The risk itself always comes from the full TabICLv2–TabM stack.</p>}
     </section>
   )

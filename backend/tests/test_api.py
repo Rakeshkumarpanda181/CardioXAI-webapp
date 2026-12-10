@@ -138,6 +138,16 @@ def test_forgot_password_flow(client):
     r = client.post("/api/auth/change-password", headers=doc, json={"current_password": "wrong", "new_password": "NewPass-789"})
     assert r.status_code == 400
     r = client.post("/api/auth/change-password", headers=doc, json={"current_password": "TempPass-456", "new_password": "NewPass-789"})
-    assert r.status_code == 200 and r.json()["must_change_password"] is False
+    assert r.status_code == 200 and r.json()["user"]["must_change_password"] is False
+    assert client.get("/api/auth/me", headers=doc).status_code == 401  # old session ended
+    new = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=new).status_code == 200
     assert client.post("/api/auth/login", data={"username": "reset@example.com", "password": "TempPass-456"}).status_code == 401
     login(client, "reset@example.com", "NewPass-789")
+
+
+def test_login_rate_limit(client):
+    for _ in range(5):
+        assert client.post("/api/auth/login", data={"username": "limit@example.com", "password": "bad"}).status_code == 401
+    r = client.post("/api/auth/login", data={"username": "limit@example.com", "password": "bad"})
+    assert r.status_code == 429 and "Retry-After" in r.headers

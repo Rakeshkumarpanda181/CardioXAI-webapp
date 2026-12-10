@@ -89,6 +89,27 @@ class Feedback(Base):
     prediction = relationship("Prediction", back_populates="feedback")
 
 
+class AuditLog(Base):
+    """Who did what and when (no patient answers are stored here)."""
+    __tablename__ = "audit_log"
+    id = Column(Integer, primary_key=True)
+    at = Column(DateTime(timezone=True), default=utcnow, index=True)
+    doctor_id = Column(Integer, ForeignKey("doctors.id"), nullable=True, index=True)
+    action = Column(String(40), nullable=False)   # login_ok, login_failed, predict, view, report, export, ...
+    target = Column(String(80), default="")       # e.g. prediction:12, doctor:3
+    ip = Column(String(64), default="")
+    doctor = relationship("Doctor")
+
+
+def audit(db, action: str, doctor_id=None, target: str = "", ip: str = ""):
+    """Write one audit row; never breaks the request if logging fails."""
+    try:
+        db.add(AuditLog(action=action, doctor_id=doctor_id, target=target[:80], ip=(ip or "")[:64]))
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def init_db():
     Base.metadata.create_all(engine)
 

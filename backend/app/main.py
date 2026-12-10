@@ -45,6 +45,11 @@ async def lifespan(app: FastAPI):
     # load the model in the background so the server answers health checks at once
     def _start():
         model_service.load()
+        if model_service.ready:
+            try:
+                model_service.full_stack_affordable()  # measure once now, not during a doctor's request
+            except Exception:
+                logging.getLogger("cardioxai").exception("full-stack timing failed")
         from .routers.predictions import resume_unfinished
         try:
             resume_unfinished()
@@ -61,6 +66,8 @@ app = FastAPI(
     description="Explainable early heart disease screening with a hybrid TabICLv2–TabM attention stack, "
                 "SHAP/LIME explanations, reliability scores and DiCE counterfactuals. Decision support, not diagnosis.",
     lifespan=lifespan,
+    docs_url=None if settings.environment == "production" else "/docs",
+    redoc_url=None if settings.environment == "production" else "/redoc",
 )
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
@@ -69,8 +76,18 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_cr
 @app.middleware("http")
 async def security_headers(request, call_next):
     resp = await call_next(request)
-    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    h = resp.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    # Only this site may run scripts; the Hugging Face page may frame the Space.
+    h.setdefault("Content-Security-Policy",
+                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+                 "font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; "
+                 "frame-ancestors 'self' https://huggingface.co")
+    if request.url.path.startswith("/api/"):
+        h.setdefault("Cache-Control", "no-store")  # no patient results in browser or proxy caches
     return resp
 
 

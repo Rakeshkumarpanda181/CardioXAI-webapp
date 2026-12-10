@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from cvdxai.explain import patient_text
 from cvdxai.features import validate_record
 
-from ..db import Doctor, Feedback, Prediction, SessionLocal, get_db, utcnow
+from ..db import Doctor, Feedback, Prediction, SessionLocal, audit, get_db, utcnow
 from ..schemas import FeedbackIn, FeedbackOut, Page, PatientInput, PatientText, PredictionOut, PredictionSummary
 from ..security import current_doctor
 from ..services.model_service import model_service
@@ -99,6 +99,7 @@ def create(body: PatientInput, tasks: BackgroundTasks, db: Session = Depends(get
     db.add(p)
     db.commit()
     db.refresh(p)
+    audit(db, "predict", doc.id, target=f"prediction:{p.id}")
     tasks.add_task(run_explanations, p.id)
     return p
 
@@ -164,5 +165,6 @@ def save_feedback(pid: int, body: FeedbackIn, db: Session = Depends(get_db), doc
 def report(pid: int, db: Session = Depends(get_db), doc: Doctor = Depends(current_doctor)):
     p = _get(db, pid, doc)
     pdf = build_pdf(p, model_service.manifest)
+    audit(db, "report_pdf", doc.id, target=f"prediction:{p.id}")
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="cardioxai-report-{p.id}.pdf"'})

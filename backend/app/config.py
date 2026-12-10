@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     shap_nsamples: int = 200
     shap_background: int = 20
     explain_model: str = "auto"    # auto | full | surrogate
-    explain_budget_s: float = 150  # auto: explain the full stack only if it fits this time budget
+    explain_budget_s: float = 60   # auto: explain the full stack only if it fits this time budget
     lime_samples: int = 600
     dice_sample_size: int = 1000
     dice_surrogate: str = "auto"   # auto | full | lightgbm | xgboost | catboost
