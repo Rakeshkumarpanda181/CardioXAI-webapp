@@ -1,0 +1,43 @@
+name: Deploy to Hugging Face Space
+
+# Every push to main updates the Space ramkiran123/cardioxai.
+# Needs one GitHub secret: HF_TOKEN = a Hugging Face token with WRITE access.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hf-space
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      SPACE_ID: ramkiran123/cardioxai
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip when the HF_TOKEN secret is not set
+        if: env.HF_TOKEN == ''
+        run: echo "::notice::Add the HF_TOKEN secret (Settings > Secrets and variables > Actions) to deploy."
+      - uses: actions/setup-python@v5
+        if: env.HF_TOKEN != ''
+        with: { python-version: "3.12" }
+      - name: Upload the app to the Space
+        if: env.HF_TOKEN != ''
+        run: |
+          pip install -q "huggingface_hub>=0.30"
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          space = os.environ["SPACE_ID"]
+          api.create_repo(space, repo_type="space", space_sdk="docker", private=True, exist_ok=True)
+          ignore = [".git/*", ".github/*", "frontend/node_modules/*", "frontend/dist/*", "**/__pycache__/*",
+                    "*.db", ".env", "training/*.ipynb", "data/*"]
+          api.upload_folder(folder_path=".", repo_id=space, repo_type="space", ignore_patterns=ignore,
+                            delete_patterns=["*"], commit_message=f"Deploy {os.environ['GITHUB_SHA'][:7]}")
+          print(f"Deployed to https://huggingface.co/spaces/{space}")
+          PY
